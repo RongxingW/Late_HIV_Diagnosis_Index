@@ -1490,23 +1490,81 @@ cat("\nData availability summary:\n")
 print(summary_table)
 
 #### t test and wilcox test results for composite index between two periods ####
+get_period_medians <- function(res_2015_2019, res_2020_2024, index_var = "index_range_norm") {
+  tibble::tibble(
+    median_2015_2019 = median(res_2015_2019$phn_summary[[index_var]], na.rm = TRUE),
+    median_2020_2024 = median(res_2020_2024$phn_summary[[index_var]], na.rm = TRUE)
+  )
+}
+
 # Combine composite index comparison results for all subgroups
 diff_two_period_comparison_all <- bind_rows(
-  mutate(split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Total"),
-  mutate(msm_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "MSM"),
-  mutate(Hetero_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Heterosexual"),
-  mutate(Female_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Female"),
-  mutate(Male_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Male (Hetero)"),
-  mutate(AB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Australia-born"),
-  mutate(OB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Overseas-born"),
-  mutate(Younger_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Younger (18–49)"),
-  mutate(Older_split_first_composite_result_late_diag_2015_2024$composite_index_comparison, group = "Older (50+)")
+  bind_cols(
+    split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(split_first_composite_result_late_diag_2015_2024,
+                       split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Total"),
+
+  bind_cols(
+    msm_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(msm_split_first_composite_result_late_diag_2015_2024,
+                       msm_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "MSM"),
+
+  bind_cols(
+    Hetero_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(Hetero_split_first_composite_result_late_diag_2015_2024,
+                       Hetero_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Heterosexual"),
+
+  bind_cols(
+    Female_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(Female_split_first_composite_result_late_diag_2015_2024,
+                       Female_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Female"),
+
+  bind_cols(
+    Male_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(Male_split_first_composite_result_late_diag_2015_2024,
+                       Male_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Male (Hetero)"),
+
+  bind_cols(
+    AB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(AB_split_first_composite_result_late_diag_2015_2024,
+                       AB_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Australia-born"),
+
+  bind_cols(
+    OB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(OB_split_first_composite_result_late_diag_2015_2024,
+                       OB_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Overseas-born"),
+
+  bind_cols(
+    Younger_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(Younger_split_first_composite_result_late_diag_2015_2024,
+                       Younger_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Younger (18–49)"),
+
+  bind_cols(
+    Older_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
+    get_period_medians(Older_split_first_composite_result_late_diag_2015_2024,
+                       Older_split_second_composite_result_late_diag_2015_2024)
+  ) %>% mutate(group = "Older (50+)")
 ) %>%
   select(
     group,
     n_phn,
-    mean_change,
+    median_2015_2019,
+    median_2020_2024,
+    diff_medians,
     median_change,
+    mean_change,
+    hl_change,
+    hl_ci_lower,
+    hl_ci_upper,
+    relative_change_pct_hl,
     sd_change,
     normality_result,
     normality_p,
@@ -1518,8 +1576,8 @@ diff_two_period_comparison_all <- bind_rows(
 diff_two_period_comparison_all
 
 # If file not already created make sure it is not overwritten
-if (!file.exists(file.path(resultsFolder, "diff_two_period_comparison_all_20251027.csv"))) {
-write.csv(diff_two_period_comparison_all, file.path(resultsFolder, "diff_two_period_comparison_all_20251027.csv"), row.names=TRUE)
+if (!file.exists(file.path(resultsFolder, "diff_two_period_comparison_all_202602231.csv"))) {
+write.csv(diff_two_period_comparison_all, file.path(resultsFolder, "diff_two_period_comparison_all_20260223.csv"), row.names=TRUE)
 }
 
 ####Save output figures for split period####
@@ -1802,14 +1860,14 @@ bold_labels[bold_labels %in% c("National", state_order)] <-
 # Create the plot
 late_stacked_bar_2015_2024 <- ggplot(combined, aes(x = prop, y = phn_plot, fill = CD4_group, order = as.numeric(CD4_group))) +
   # 100%-stacked bars
-  geom_col(position = "fill", width = 0.7) +
+  geom_col(position = "fill", width = 0.85) +
 
   # percent labels for segments >5%
   geom_shadowtext(
     data = combined %>% filter(prop > 0.05),
     aes(label = percent(prop, accuracy = 1)),
     position = position_fill(vjust = 0.5),
-    size = 2, color = "white",
+    size = 3, color = "white",
     bg.color = "black", bg.r = 0.1
   ) +
 
@@ -1886,8 +1944,8 @@ SaveFigure <- function(folder, filename, figure,
 }
 
 # If figure not already created make sure it is not overwritten
-if (!file.exists(file.path(figFolder, "late_stacked_bar_2015_2024_20251028.png"))) {
-    SaveFigure(figFolder,"late_stacked_bar_2015_2024_20251208", late_stacked_bar_2015_2024)
+if (!file.exists(file.path(figFolder, "late_stacked_bar_2015_2024_202602241.png"))) {
+    SaveFigure(figFolder,"late_stacked_bar_2015_2024_202602241", late_stacked_bar_2015_2024)
 }
 
 ```
@@ -1997,6 +2055,412 @@ if (!file.exists(file.path(figFolder, "combined_diff_full_202510281.png"))) {
                    height = 10,
                    dpi = 600)
 }
+
+```
+
+```{r basic phn information Mapping}
+library(dplyr)
+library(tibble)
+# 0) Build a key to map PHN names to their numeric codes and states (for joining with shapefile) ----
+phn_number_key <- tribble(
+  ~phn_no, ~PHN_NAME, ~state,
+  1,  "Central and Eastern Sydney", "New South Wales",
+  2,  "Northern Sydney",            "New South Wales",
+  3,  "Western Sydney",             "New South Wales",
+  4,  "Nepean Blue Mountains",      "New South Wales",
+  5,  "South Western Sydney",       "New South Wales",
+  6,  "South Eastern NSW",          "New South Wales",
+  7,  "Western NSW",                "New South Wales",
+  8,  "Hunter New England and Central Coast", "New South Wales",
+  9,  "North Coast",                "New South Wales",
+  10, "Murrumbidgee",               "New South Wales",
+
+  11, "North Western Melbourne",    "Victoria",
+  12, "Eastern Melbourne",          "Victoria",
+  13, "South Eastern Melbourne",    "Victoria",
+  14, "Gippsland",                  "Victoria",
+  15, "Murray",                     "Victoria",
+  16, "Western Victoria",           "Victoria",
+
+  17, "Brisbane North",             "Queensland",
+  18, "Brisbane South",             "Queensland",
+  19, "Gold Coast",                 "Queensland",
+  20, "Darling Downs and West Moreton", "Queensland",
+  21, "Western Queensland",         "Queensland",
+  22, "Central Queensland, Wide Bay, Sunshine Coast", "Queensland",
+  23, "Northern Queensland",        "Queensland",
+
+  24, "Adelaide",                   "South Australia",
+  25, "Country SA",                 "South Australia",
+
+  26, "Perth North",                "Western Australia",
+  27, "Perth South",                "Western Australia",
+  28, "Country WA",                 "Western Australia",
+
+  29, "Tasmania",                   "Tasmania",
+  30, "Northern Territory",         "Northern Territory",
+  31, "Australian Capital Territory","Australian Capital Territory"
+)
+
+
+library(sf)
+
+phn_shp_num <- phn_shp %>%
+  left_join(phn_number_key, by = "PHN_NAME")
+
+phn_shp_num %>%
+  st_drop_geometry() %>%
+  filter(is.na(phn_no)) %>%
+  select(PHN_CODE, PHN_NAME) %>%
+  distinct()
+
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(colorspace)
+library(ggrepel)
+
+# ---- 1) Build a fixed 31-color pastel palette (stable mapping to phn_no) ----
+# Pastel-like colors: moderate chroma + high luminance
+#pal31_base <- rainbow_hcl(
+#  n = 31,
+#  c = 55,     # chroma: lower = softer
+#  l = 85,     # luminance: higher = lighter
+#  start = 10  # hue start
+#)
+pal31_base <- qualitative_hcl(n = 31, h = c(0, 360), c = 45, l = 85)
+
+# Use a fixed permutation to spread similar hues apart
+# 31 is prime; step=7 gives a full cycle permutation
+perm <- (1 + (0:30) * 7) %% 31
+perm[perm == 0] <- 31
+pal31 <- pal31_base[perm]
+
+phn_palette_key <- tibble(
+  phn_no   = 1:31,
+  fill_hex = pal31
+)
+# Utility: swap fill_hex between two phn_no values
+swap_colors <- function(df, a, b) {
+  # df must contain columns: phn_no, fill_hex
+  ca <- df$fill_hex[df$phn_no == a]
+  cb <- df$fill_hex[df$phn_no == b]
+  df$fill_hex[df$phn_no == a] <- cb
+  df$fill_hex[df$phn_no == b] <- ca
+  df
+}
+
+# Apply requested swaps (stable and deterministic) 
+phn_palette_key <- phn_palette_key %>%
+  { swap_colors(., 1, 2) } %>%
+#  { swap_colors(., 6, 7) } %>%
+  { swap_colors(., 18, 17) } %>%
+  { swap_colors(., 20, 22) } %>%
+  { swap_colors(., 21, 23) }%>%
+  { swap_colors(., 13, 16) }
+# ---- 2) Prepare shapefile for plotting ----
+# Ensure phn_shp_num already contains PHN_CODE, PHN_NAME, phn_no
+phn_plot_sf <- phn_shp_num %>%
+  left_join(phn_palette_key, by = "phn_no")
+
+library(sf)
+library(dplyr)
+library(tibble)
+library(ggplot2)
+
+# ---- 3) Define 8-direction system (U, D, L, R, UL, UR, DL, DR) ----
+# Directions are applied as (dx, dy) offsets from the anchor point.
+# Offsets are scaled by the map bounding box so they behave consistently.
+
+get_dir_vectors <- function(x_span, y_span, dir_step = NULL) {
+  # Default step sizes (as proportions of map span)
+  if (is.null(dir_step)) {
+    dir_step <- list(
+      U  = c(0.00, 0.06),
+      D  = c(0.00,-0.06),
+      L  = c(-0.08, 0.00),
+      R  = c(0.08, 0.00),
+      UL = c(-0.07, 0.05),
+      UR = c(0.07, 0.05),
+      DL = c(-0.07,-0.05),
+      DR = c(0.07,-0.05)
+    )
+  }
+
+  # Convert proportional steps to absolute coordinate offsets
+  v <- lapply(dir_step, function(p) c(p[1] * x_span, p[2] * y_span))
+  return(v)
+}
+
+# ---- 4) User input: choose which phn_no goes to which direction ----
+# Allowed dir values: "U","D","L","R","UL","UR","DL","DR"
+# You can edit this table any time.
+dir_map <- tribble(
+  ~phn_no, ~dir,
+  1,  "DR",
+  2,  "R",
+  3,  "U",
+  11, "U",
+  12, "UR",
+  13, "D",
+  17, "UR",
+  18, "R",
+  19, "DR",
+  24, "R",
+  26, "R",
+  27, "L",
+  31, "L"
+)
+
+# ---- 5) Prepare data (assumes phn_shp_num already has phn_no + fill_hex joined) ----
+# phn_ll is for plotting; label anchors use point-on-surface.
+phn_ll  <- phn_plot_sf %>% st_transform(4326)
+phn_pts <- st_point_on_surface(phn_ll)
+
+label_df <- phn_pts %>%
+  st_drop_geometry() %>%
+  mutate(
+    x = st_coordinates(phn_pts)[,1],
+    y = st_coordinates(phn_pts)[,2]
+  ) %>%
+  select(PHN_CODE, PHN_NAME, phn_no, x, y) %>%
+  left_join(dir_map, by = "phn_no") %>%
+  mutate(needs_leader = !is.na(dir))
+
+# ---- 6) Build label target positions based on direction vectors ----
+bbox <- st_bbox(phn_ll)
+x_span <- as.numeric(bbox["xmax"] - bbox["xmin"])
+y_span <- as.numeric(bbox["ymax"] - bbox["ymin"])
+
+# customize step sizes here (proportions of map span)
+dir_step <- list(
+  U  = c(0.00, 0.030),
+  D  = c(0.00,-0.030),
+  L  = c(-0.012, 0.00),
+  R  = c(0.015, 0.00),
+  UL = c(-0.012, 0.010),
+  UR = c(0.012, 0.010),
+  DL = c(-0.012,-0.010),
+  DR = c(0.012,-0.010)
+)
+
+dir_vec <- get_dir_vectors(x_span, y_span, dir_step)
+
+add_label_target <- function(df, dir_vec) {
+  df <- df %>%
+    rowwise() %>%
+    mutate(
+      x_lab = ifelse(needs_leader, x + dir_vec[[dir]][1], x),
+      y_lab = ifelse(needs_leader, y + dir_vec[[dir]][2], y)
+    ) %>%
+    ungroup()
+  df
+}
+
+label_df <- add_label_target(label_df, dir_vec)
+
+label_inside <- label_df %>% filter(!needs_leader)
+# 7) Manual nudge for inside labels (no leader line)
+# Adjust dx, dy values to move the number in desired direction
+# dx: positive = right, negative = left
+# dy: positive = up, negative = down
+nudge_inside <- tribble(
+  ~phn_no, ~dx,   ~dy,
+  28,       0.5,  -1,
+  30,       0.0,  -1,
+  25,       -2,   3,
+  21,       2,   -2,
+  7,        0.0,   1,
+  23,       0.0,  -1,
+  22,       1,  0
+)
+
+label_inside <- label_inside %>%
+  left_join(nudge_inside, by = "phn_no") %>%
+  mutate(
+    dx = replace_na(dx, 0),
+    dy = replace_na(dy, 0),
+    x = x + dx,
+    y = y + dy
+  ) %>%
+  select(-dx, -dy)
+
+label_leader <- label_df %>% filter(needs_leader)
+# Shorten leader lines so they don't touch the number
+shrink <- 0.35  # fraction of the line length to trim from the label end
+
+label_leader <- label_leader %>%
+  mutate(
+    x_line_end = x_lab - shrink * (x_lab - x),
+    y_line_end = y_lab - shrink * (y_lab - y)
+  )
+
+
+# ---- 8) Plot: polygons + inside labels + leader lines + external labels ----
+p <- ggplot() +
+  geom_sf(
+    data = phn_ll,
+    aes(fill = fill_hex),
+    color = "grey40",
+    linewidth = 0.25
+  ) +
+  scale_fill_identity() +
+
+  # Inside labels (no leader line)
+  geom_text(
+    data = label_inside,
+    aes(x = x, y = y, label = phn_no),
+    size = 2.1,
+    color = "black"
+  ) +
+
+  # Leader lines (from anchor to label target)
+  geom_segment(
+    data = label_leader,
+    aes(x = x, y = y, xend = x_line_end, yend = y_line_end),
+    linewidth = 0.25,
+    color = "black"
+  ) +
+
+  # External labels (at label target)
+  geom_text(
+    data = label_leader,
+    aes(x = x_lab, y = y_lab, label = phn_no),
+    size = 2.1,
+    color = "black"
+  ) +
+
+  coord_sf(datum = NA) +
+  theme_void()
+
+print(p)
+
+library(gridExtra)
+library(grid)
+
+# left and right
+table_left <- phn_number_key %>%
+  filter(phn_no <= 16) %>%
+  arrange(phn_no) %>%
+  transmute(
+    `No.` = phn_no,
+    `Primary Health Network Name` = PHN_NAME,
+    `State/Territory Name` = state
+  )
+
+table_right <- phn_number_key %>%
+  filter(phn_no >= 17) %>%
+  arrange(phn_no) %>%
+  transmute(
+    `No.` = phn_no,
+    `Primary Health Network Name` = PHN_NAME,
+    `State/Territory Name` = state
+  )
+
+#
+tbl_theme <- ttheme_minimal(
+  base_size = 7,
+  base_family = "",
+  core = list(
+    fg_params = list(hjust = 0, x = 0.02, fontsize = 7),
+    bg_params = list(fill = "white", col = NA)
+  ),
+  colhead = list(
+    fg_params = list(hjust = 0, x = 0.02, fontsize = 7, fontface = "bold"),
+    bg_params = list(fill = "grey90", col = NA)
+  )
+)
+
+table_right_padded <- table_right %>%
+  bind_rows(tibble(`No.` = NA_real_, 
+                    `Primary Health Network Name` = "", 
+                    `State/Territory Name` = "")) %>%
+  mutate(`No.` = ifelse(is.na(`No.`), "", as.character(as.integer(`No.`))))
+table_left <- table_left %>%
+  mutate(`No.` = as.character(`No.`))
+
+# set the widths
+col_widths <- unit(c(0.2, 2.5, 1.5), "inches")
+
+grob_left  <- tableGrob(table_left,         rows = NULL, theme = tbl_theme)
+grob_right <- tableGrob(table_right_padded, rows = NULL, theme = tbl_theme)
+
+# 
+grob_left$widths   <- col_widths
+grob_right$widths  <- col_widths
+
+grob_left$heights  <- grob_left$heights  * 0.8
+grob_right$heights <- grob_right$heights * 0.8
+
+library(gtable)
+
+add_table_lines <- function(tbl_grob) {
+  nr <- nrow(tbl_grob)
+  nc <- ncol(tbl_grob)
+  
+  tbl_grob <- gtable_add_grob(
+    tbl_grob,
+    grobs = segmentsGrob(x0 = 0, x1 = 1, y0 = 1, y1 = 1, 
+                         gp = gpar(lwd = 1.5)),
+    t = 1, l = 1, r = nc
+  )
+  
+  tbl_grob <- gtable_add_grob(
+    tbl_grob,
+    grobs = segmentsGrob(x0 = 0, x1 = 1, y0 = 0, y1 = 0, 
+                         gp = gpar(lwd = 1.5)),
+    t = 1, l = 1, r = nc
+  )
+  
+  tbl_grob <- gtable_add_grob(
+    tbl_grob,
+    grobs = segmentsGrob(x0 = 0, x1 = 1, y0 = 0, y1 = 0, 
+                         gp = gpar(lwd = 1.5)),
+    t = nr, l = 1, r = nc
+  )
+  
+  return(tbl_grob)
+}
+grob_left  <- add_table_lines(grob_left)
+grob_right <- add_table_lines(grob_right)
+
+tbl_combined <- gtable_cbind(grob_left, grob_right)
+
+# zoomed in the Australia map to show only the area containing the PHNs
+p_zoomed <- p +
+  coord_sf(
+    xlim = c(113, 154.5),
+    ylim = c(-44, -10),
+    datum = NA,
+    expand = FALSE
+  )+
+  theme_void() +
+  theme(plot.margin = margin(0, 0, 0, 0))
+# Add a blank spacer between map and table
+spacer <- grid::rectGrob(gp = gpar(col = NA, fill = NA))
+
+# 9) combine the zoomed map and the table into one figure ----
+fig_combined_phn_table <- grid.arrange(
+  p_zoomed,
+  spacer,
+  tbl_combined,
+  ncol = 1,
+  heights = unit(c(7.5,0.5, 3), "inches")
+)
+
+
+SaveFigure <- function(folder, filename, figure, 
+    format = ".png", width = 10.8, 
+    height = 10.5, units = "in", dpi = 600, bg = "white",...) {
+    ggsave(file.path(folder, paste(filename, format, sep = "")), 
+      plot = figure, width = width, height = height, units = units,dpi=dpi,bg = "white", ...)
+}
+
+# If figure not already created make sure it is not overwritten
+if (!file.exists(file.path(figFolder, "fig_combined_phn_table_202602283.png"))) {
+    SaveFigure(figFolder,"fig_combined_phn_table_202602283", fig_combined_phn_table)
+}
+
 
 ```
 

@@ -132,7 +132,7 @@ create_quadrant_analysis <- function(
            var_label <- "Overseas Born"
            x_axis_label <- "Number of Overseas Born"
            y_axis_label <- "Proportion of Overseas Born"
-           agg_fn <- function(x) sum(x = "Overseas", na.rm = TRUE)
+           agg_fn <- function(x) sum(x == "Overseas", na.rm = TRUE)
          },
          "australia_born_prop" = {
            filtered_data <- filtered_data %>% filter(!is.na(au_birth))
@@ -269,8 +269,8 @@ create_quadrant_analysis <- function(
     )
   
   # Compute median values for creating quadrants (only needed when composite_index = FALSE)
-  median_diagnoses <- median(phn_summary$late_diagnoses)
-  median_prop <- median(phn_summary$late_diag_prop)
+  median_diagnoses <- median(phn_summary$late_diagnoses, na.rm = TRUE)
+  median_prop <- median(phn_summary$late_diag_prop, na.rm = TRUE)
   
   # 4a. Calculate composite index if requested
   if (composite_index) {
@@ -916,16 +916,31 @@ create_quadrant_analysis <- function(
         wilcox.test(phn_compare$index_first, phn_compare$index_second, paired = TRUE),
         error = function(e) NULL
       )
-      
       mean_change <- mean(phn_compare$change, na.rm = TRUE)
-      median_change <- median(phn_compare$change, na.rm = TRUE)
+      
+      median_first  <- median(phn_compare$index_first, na.rm = TRUE)
+      median_second <- median(phn_compare$index_second, na.rm = TRUE)
+      
+      diff_medians <- median_second - median_first
+      median_of_change <- median(phn_compare$change, na.rm = TRUE)  
+      w <- wilcox.test(phn_compare$index_second, phn_compare$index_first,
+                       paired = TRUE, exact = FALSE, conf.int = TRUE)
+      
+      hl_change <- unname(w$estimate)                 # HL estimate of shift
+      hl_ci <- w$conf.int
+      relative_change_pct_hl <- 100 * hl_change / median_first
       p_ttest <- if (!is.null(t_result)) t_result$p.value else NA_real_
       p_wilcox <- if (!is.null(w_result)) w_result$p.value else NA_real_
       
       comparison_summary <- data.frame(
         n_phn = nrow(phn_compare),
         mean_change = mean_change,
-        median_change = median_change,
+        diff_medians = diff_medians,
+        median_change = median_of_change,
+        hl_change = hl_change,
+        hl_ci_lower = hl_ci[1],
+        hl_ci_upper = hl_ci[2],
+        relative_change_pct_hl = relative_change_pct_hl,
         sd_change = sd(phn_compare$change, na.rm = TRUE),
         normality_p = shapiro_p,
         normality_result = normality,
