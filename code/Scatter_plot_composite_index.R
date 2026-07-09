@@ -944,8 +944,6 @@ create_quadrant_analysis <- function(
         sd_change = sd(phn_compare$change, na.rm = TRUE),
         normality_p = shapiro_p,
         normality_result = normality,
-        ci_lower = if (!is.null(t_result)) t_result$conf.int[1] else NA_real_,
-        ci_upper = if (!is.null(t_result)) t_result$conf.int[2] else NA_real_,
         p_ttest = p_ttest,
         p_wilcox = p_wilcox
       )

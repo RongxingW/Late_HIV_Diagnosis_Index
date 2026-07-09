@@ -219,7 +219,9 @@ create_demographics_table <- function(data, periods_list, include_state = FALSE)
 }
 
 # Function to save formatted table to a specific folder
-save_formatted_table_as_csv <- function(wide_table, periods_list, resultsFolder, filename = "formatted_demographics.csv") {
+save_formatted_table_as_csv <- function(wide_table, periods_list, resultsFolder,
+                                        filename = "formatted_demographics.csv",
+                                        p_period1 = NULL, p_period2 = NULL) {
   
   # Create the full file path
   # Create the full file path and avoid overwriting existing files
@@ -248,10 +250,20 @@ save_formatted_table_as_csv <- function(wide_table, periods_list, resultsFolder,
   periods <- periods[!is.na(periods)]
   periods <- sort(periods)
   
-  # Add p-value column comparing the last two periods (if at least two exist)
-  if (length(periods) >= 2) {
-    last_two <- tail(periods, 2)
-    pvalues_table <- calculate_pvalues_prop(wide_table, last_two[1], last_two[2])
+  # Add p-value column comparing the two periods the caller specified.
+  # Fall back to the last two (sorted) periods only if none were given.
+  if (is.null(p_period1) || is.null(p_period2)) {
+    if (length(periods) >= 2) {
+      last_two <- tail(periods, 2)
+      p_period1 <- last_two[1]
+      p_period2 <- last_two[2]
+      message("No p_period1/p_period2 given — defaulting to last two periods: ",
+              p_period1, " vs ", p_period2)
+    }
+  }
+  
+  if (!is.null(p_period1) && !is.null(p_period2)) {
+    pvalues_table <- calculate_pvalues_prop(wide_table, p_period1, p_period2)
     wide_table <- wide_table %>%
       left_join(pvalues_table, by = "demographic") %>%
       mutate(

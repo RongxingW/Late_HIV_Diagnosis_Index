@@ -1,7 +1,7 @@
 #0-SetupProject#
 ================
-This file is to create a new project for the simple HIV model.
-The example used is project investigating the impact of COVID-19 (COVID-19impact).
+This file is to create a new project for late diagnosis index.
+The example used is to calculate the late diagnosis index and generate maps and figures.
 
 ```{r Initialise}
 # Only requires base R
@@ -15,17 +15,17 @@ projects <- file.path(getwd(), "projects")
 
 Copy all needed files for the model.
 ```{r Create project}
-
 name <- "late_hiv_diagnosis"
-
-# If project not already created make sure it is not overwritten
-if (!file.exists(file.path(projects, name, "data", "hiv_data.csv"))) {
-    # Create project folders 
-    dir.create(file.path(projects, name))
-    dir.create(file.path(projects, name,"data"))
-    dir.create(file.path(projects, name,"output"))
-    dir.create(file.path(projects, name, "figures"))
-   
+# Project root and all required subfolders.
+# recursive = TRUE creates parent folders as needed (works on a fresh clone).
+# showWarnings = FALSE keeps it quiet and idempotent if folders already exist.
+base <- file.path(projects, name)
+for (sub in c("data", "output", "figures")) {
+  target <- file.path(base, sub)
+  if (!dir.exists(target)) {
+    dir.create(target, recursive = TRUE, showWarnings = FALSE)
+    message("Created:  ", target)
+  }
 }
 
 ```

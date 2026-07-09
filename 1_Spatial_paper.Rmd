@@ -1,4 +1,17 @@
-
+#1-Spatial_paper.Rmd#
+=====================
+This file calculates the late HIV diagnosis composite index by Primary Health
+Network (PHN) and produces the paper's tables and figures:
+  - Table 1  : demographics of total notifications and late diagnoses, with
+               2015-2019 vs 2020-2024 proportion tests
+  - Table S1 : CD4-stratified late diagnoses
+  - Figure   : split-period composite-index scatter (2015-2019 vs 2020-2024)
+  - Figure   : CD4-stratified late-diagnosis stacked bar by PHN / state / national
+  - Figure   : two-period composite-index maps (Australia + Greater Sydney zoom)
+  - Figure   : PHN reference map with numbered index table
+Inputs : cleaned HIV notification CSV + PHN shapefile.
+Requires the project skeleton from 0-SetupProject and the sourced function
+files in /code (see the Initialise chunk).
 
 ```{r Initialise}
 ##setwd()
@@ -9,18 +22,18 @@ rm(list=ls())
 
 # Load libraries
 # Install required packages if not already installed
-# install.packages(c( "spdep", "tmap", "epitools", "janitor", "lubridate"))
-library(readr)        # For reading CSV files
-library(tidyverse)    # For data manipulation and plotting
-library(sf)           # For reading and handling spatial data
-library(spdep)        # For spatial analysis, including Getis-Ord Gi*
-library(tmap)         # For thematic mapping
-library(epitools)     # For potential rate calculations (if needed)
-library(janitor)      # For data cleaning
-library(lubridate)    # For date manipulation
-#library(knitr)        # For creating tables
-library(kableExtra)   # For table formatting
-library(dplyr)         # For data manipulation
+# install.packages(c( "tidyverse", "sf", "tmap", "gtable","grid","patchwork","shadowtext","scales","ggtext","colorspace","ggrepel" ))
+library(tidyverse)    
+library(sf)           
+library(tmap)         
+library(gtable)
+library(grid)  
+library(patchwork)
+library(shadowtext)
+library(scales)
+library(ggtext)
+library(colorspace)
+library(ggrepel)
 
 # Source to current directory and set working directory
 basePath <- getwd()
@@ -44,7 +57,8 @@ source(file.path(Rcode, "Demographics_CD4_stratification.R"))
 source(file.path(Rcode, "Scatter_plot_composite_index.R"))
 source(file.path(Rcode, "Late_diagnoses_CD4_stratification.R"))
 source(file.path(Rcode, "Mapping_Composite_Index.R"))
-
+source(file.path(Rcode, "PHN_lookups.R"))
+lk <- get_phn_lookups()
 # HIV data folder - for sourcing latest notification cleaning files
 HIVDataFolder <- file.path("C:", "onedrive", "OneDrive - UNSW", "HIV Trends Across Space and Time", 
   "General")
@@ -173,7 +187,11 @@ demographics_with_p <- demographics_combined %>%
 ))
 
 # Save to resultsFolder
-save_formatted_table_as_csv(demographics_combined, periods_list, resultsFolder, "formatted_demographics_with_p_20251111.csv")
+save_formatted_table_as_csv(
+  demographics_combined, periods_list, resultsFolder,
+  "formatted_demographics_with_p_20260707.csv",
+  p_period1 = "2015-2019", p_period2 = "2020-2024"
+)
 
 
 #### Table S1 for paper ####
@@ -181,8 +199,8 @@ save_formatted_table_as_csv(demographics_combined, periods_list, resultsFolder, 
 #Run for 2015–2024
 cd4_table_2015_2024 <- create_cd4_stratified_table(hiv_data, 2015, 2024, include_state = TRUE)
 # Save to resultsFolder
-if (!file.exists(file.path(resultsFolder, "cd4_stratified_tables1_2015_2024_20251028.csv"))) {
-write.csv(cd4_table_2015_2024, file.path(resultsFolder, "cd4_stratified_tables1_2015_2024_20251028.csv"), row.names=FALSE)
+if (!file.exists(file.path(resultsFolder, "cd4_stratified_tables1_2015_2024_20260707.csv"))) {
+write.csv(cd4_table_2015_2024, file.path(resultsFolder, "cd4_stratified_tables1_2015_2024_20260707.csv"), row.names=FALSE)
 }
 
 ```
@@ -195,7 +213,7 @@ phn_late_diag <- hiv_data %>%
   filter(
     !is.na(late_hiv_diag_flag),
     !is.na(phn_res),
-    previ_diag_overseas == "FALSE",
+    previ_diag_overseas == FALSE,
     year_diag %in% 2015:2024
   ) %>%
   # Group by PHN
@@ -245,7 +263,6 @@ split_first_composite_result_late_diag_2015_2024$composite_index_comparison
 
 my_colors  <- c("#52B0B0","#93CFC3","#E6D5C1","#e99999","#d56666","#8B2635")
 my_palette <- colorRampPalette(my_colors)(256)
- "#8B2635" "#b83333"
 idx_min <- split_first_composite_result_late_diag_2015_2024$composite_index_info$index_min
 idx_max <- split_first_composite_result_late_diag_2015_2024$composite_index_info$index_max
 tick_breaks <- c(idx_min,0.10,0.15,0.20,idx_max)
@@ -268,16 +285,15 @@ split_first_composite_result_late_diag_2015_2024$plot <-
       plot.tag.position  = c(0.15, 0.95)    # x=0 (left), y=1 (top)
     )
 
-
 split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
   hiv_data = hiv_data,
   varname = "late_hiv_diag_flag", 
   start_year = 2015,
   end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
+  exposure_filter = NULL,        
+  region_birth_filter = NULL,  
+  sex_filter = NULL,          
+  lang_home_filter = NULL,        
   previ_diag_overseas = FALSE,
   composite_index = TRUE,
   color_range_data = TRUE,  # Use data range for color scale
@@ -292,11 +308,11 @@ split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
   sub_title = "",
   title = "", 
   break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
+  split_period = TRUE, 
+  period = "second", 
   legend = FALSE,
   x_max = 270,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
+  index_palette = "turbo"  
 )
 split_second_composite_result_late_diag_2015_2024$plot <-
   split_second_composite_result_late_diag_2015_2024$plot +
@@ -350,9 +366,6 @@ split_second_legend_composite_result_late_diag_2015_2024 <- split_second_legend_
 
   # Convert to grob
   g <- ggplotGrob(split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
   # Extract only the guide-box (legend area)
   legend_grob <- gtable_filter(g, "guide-box")
 # Wrap it into a patchwork-compatible object
@@ -364,968 +377,6 @@ split_composite_result_late_diag_2015_2024 <- (
     list(
       split_first_composite_result_late_diag_2015_2024$plot,
       split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-
-#### 2. MSM ####
-msm_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("MSM", "MSMIDU"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Country SA","Gippsland","South Western Sydney","Murray"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c(),
-  label_bottom = c(),
-  label_length = 0.07,
-  label_right = c(),
-  sub_title = "MSM",
-  title = "2015-2019",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 210,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-msm_split_first_composite_result_late_diag_2015_2024$plot
-msm_split_first_composite_result_late_diag_2015_2024$composite_index_comparison
-msm_split_first_composite_result_late_diag_2015_2024$composite_index_comparison$p_wilcox
-
-
-
-msm_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("MSM", "MSMIDU"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Murrumbidgee","Perth North","Western Victoria"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c(),
-  label_right = c("Tasmania"),
-  label_bottom = c(),
-  label_length = 0.07,
-  sub_title = "MSM",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 210,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-msm_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- msm_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-msm_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("MSM", "MSMIDU"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(msm_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-msm_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      msm_split_first_composite_result_late_diag_2015_2024$plot,
-      msm_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-
-
-
-#### 3. Heterosexual ####
-Hetero_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c("South Western Sydney"),
-  label_righttop = c("Perth South"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Central and Eastern Sydney"),
-  label_top = c("South Eastern Melbourne"),
-  label_bottom = c("Perth North"),
-  label_right = c(),
-  sub_title = "Heterosexual",
-  title = "2015-2019",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 80,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Hetero_split_first_composite_result_late_diag_2015_2024$plot
-Hetero_split_first_composite_result_late_diag_2015_2024$composite_index_comparison
-Hetero_split_first_composite_result_late_diag_2015_2024$composite_index_comparison$p_wilcox
-
-
-
-Hetero_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Brisbane North","Adelaide","Central and Eastern Sydney"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Perth South","North Western Melbourne"),
-  label_top = c(),
-  label_bottom = c(),
-  label_left  = c(),
-  #label_length = 0.07,
-  sub_title = "Heterosexual",
-  title = "2020-2024",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 80,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Hetero_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- Hetero_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-Hetero_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(Hetero_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-Hetero_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      Hetero_split_first_composite_result_late_diag_2015_2024$plot,
-      Hetero_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-#### 4. Female ####
-Female_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Female"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Northern Territory"),
-  label_leftbottom = c(),
-  label_rightbottom = c("South Eastern NSW"),
-  label_top = c("South Eastern Melbourne"),
-  label_bottom = c("Central and Eastern Sydney"),
-#  label_length = 0.07,
-  label_left = c("Perth North"),
-  label_right = c(),
-  sub_title = "Female",
-  title = "2015-2019",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 25,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Female_split_first_composite_result_late_diag_2015_2024$plot
-
-
-Female_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Female"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Perth South","North Western Melbourne","Brisbane North"),
-  label_leftbottom = c(),
-  label_rightbottom = c(),
-  label_top = c("Adelaide"),
-  label_bottom = c("Central and Eastern Sydney"),
-  label_left  = c(),
-  #label_length = 0.07,
-  sub_title = "Female",
-  title = "2020-2024",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 25,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Female_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- Female_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-Female_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Female"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(Female_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-Female_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      Female_split_first_composite_result_late_diag_2015_2024$plot,
-      Female_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-#### 5. male ####
-Male_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Male"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Perth South","Adelaide"),
-  label_leftbottom = c(),
-  label_rightbottom = c(),
-  label_top = c("Perth North"),
-  label_bottom = c("South Eastern Melbourne","Central and Eastern Sydney"),
-#  label_length = 0.07,
-  label_right = c(),
-  sub_title = "Male (Heterosexual)",
-  title = "2015-2019",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 40,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Male_split_first_composite_result_late_diag_2015_2024$plot
-
-
-Male_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Male"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Central and Eastern Sydney","South Western Sydney"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Brisbane South"),
-  label_top = c("Darling Downs and West Moreton"),
-  label_bottom = c(),
-  label_left  = c(),
-  label_right = c("Perth South"),
-  #label_length = 0.07,
-  sub_title = "Male (Heterosexual)",
-  title = "2020-2024",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 40,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Male_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- Male_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-Male_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = c("Hetero"),        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = c("Male"),          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(Male_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-Male_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      Male_split_first_composite_result_late_diag_2015_2024$plot,
-      Male_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-#### 6. Australia born ####
-AB_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America" 
-  au_birth_filter = "Australia", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Perth North","South Eastern Melbourne"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c("South Western Sydney"),
-  label_bottom = c("Northern Queensland"),
-#  label_length = 0.07,
-  label_right = c(),
-  sub_title = "Australian born",
-  title = "2015-2019",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  #x_max = 50,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-AB_split_first_composite_result_late_diag_2015_2024$plot
-
-
-AB_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  au_birth_filter = "Australia", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Northern Queensland"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Central and Eastern Sydney"),
-  label_top = c("Northern Sydney","Western Victoria"),
-  label_bottom = c(),
-  label_left  = c(),
-  label_right = c("Perth North"),
-  #label_length = 0.07,
-  sub_title = "Australian born",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  #x_max = 50,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-AB_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- AB_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-AB_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  au_birth_filter = "Australia", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(AB_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-AB_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      AB_split_first_composite_result_late_diag_2015_2024$plot,
-      AB_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-
-#### 7. overseas born ####
-OB_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  au_birth_filter = "Overseas", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Country SA","Darling Downs and West Moreton"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c("Gippsland"),
-  label_top = c(),
-  label_bottom = c(),
-#  label_length = 0.07,
-  label_right = c("Australian Capital Territory"),
-  sub_title = "Overseas born",
-  title = "2015-2019",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 180,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-OB_split_first_composite_result_late_diag_2015_2024$plot
-OB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison
-OB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison$p_wilcox
-
-OB_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  au_birth_filter = "Overseas", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Brisbane North"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Murrumbidgee"),
-  label_rightbottom_extralower = c(),
-  label_top = c("North Western Melbourne"),
-  label_bottom = c("Central and Eastern Sydney"),
-  label_left  = c(),
-  label_right = c("Country SA"),
-  #label_length = 0.07,
-  sub_title = "Overseas born",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 180,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-OB_split_second_composite_result_late_diag_2015_2024$plot
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- OB_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-OB_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  au_birth_filter = "Overseas", # Variable selection: "Australia", "Overseas"
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(OB_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-OB_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      OB_split_first_composite_result_late_diag_2015_2024$plot,
-      OB_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-#### 8. Younger age ####
-Younger_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(18:49),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Adelaide","South Eastern Melbourne"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c("South Western Sydney"),
-  label_bottom = c("North Western Melbourne"),
-#  label_length = 0.07,
-  label_right = c(),
-  sub_title = "Younger age (18-49)",
-  title = "2015-2019",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 250,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Younger_split_first_composite_result_late_diag_2015_2024$plot
-Younger_split_first_composite_result_late_diag_2015_2024$composite_index_comparison
-
-Younger_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(18:49),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Country SA","Murrumbidgee"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Australian Capital Territory"),
-  label_top = c(),
-  label_bottom = c("Central and Eastern Sydney"),
-#  label_length = 0.07,
-  label_right = c("Western NSW","Brisbane North"),
-  sub_title = "Younger age (18-49)",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 200,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Younger_split_second_composite_result_late_diag_2015_2024$plot
-
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- Younger_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-
-Younger_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(18:49),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Country SA"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c("South Western Sydney"),
-  label_bottom = c("Perth North"),
-#  label_length = 0.07,
-  label_right = c("Brisbane North"),
-  sub_title = "Younger age (18-49)",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  #legend = FALSE,
-  x_max = 200,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(Younger_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-Younger_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      Younger_split_first_composite_result_late_diag_2015_2024$plot,
-      Younger_split_second_composite_result_late_diag_2015_2024$plot
-    ),
-    ncol = 2
-  ) /
-  legend_element
-) + plot_layout(heights = c(6, 1))
-
-
-#### 9. Older age ####
-Older_split_first_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(50:99),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Perth South","South Eastern Melbourne"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c("Western Queensland"),
-  label_top = c(),
-  label_bottom = c("Perth North"),
-#  label_length = 0.07,
-  label_right = c(),
-  sub_title = "Older age (50 and above)",
-  title = "2015-2019",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "first", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 65,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Older_split_first_composite_result_late_diag_2015_2024$plot
-
-
-Older_split_second_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(50:99),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Perth North","Perth South","Darling Downs and West Moreton"),
-  label_leftbottom = c(),
-  label_rightbottom = c("Central and Eastern Sydney"),
-  label_top = c(),
-  label_bottom = c("North Western Melbourne"),
-#  label_length = 0.07,
-  label_right = c(),
-  sub_title = "Older age (50 and above)",
-  title = "2020-2024",
-  break_scale = 10,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  legend = FALSE,
-  x_max = 65,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)
-Older_split_second_composite_result_late_diag_2015_2024$plot
-
-# Get the top 5 PHNs by index_range_norm
-top5_phns <- Older_split_second_composite_result_late_diag_2015_2024$phn_summary %>%
-  arrange(desc(index_range_norm)) %>%
-  slice_head(n = 5) %>%
-  select(phn_name, index_range_norm)
-
-# Print the result
-print(top5_phns)
-
-Older_split_second_legend_composite_result_late_diag_2015_2024 <- create_quadrant_analysis(
-  hiv_data = hiv_data,
-  varname = "late_hiv_diag_flag", 
-  start_year = 2015,
-  end_year = 2024,
-  exposure_filter = NULL,        # Variable selection: MSM, MSMIDU, Hetero, IDU
-  region_birth_filter = NULL, # Variable selection: "Oceania and Antarctica", "South-East Asia", "Sub-Saharan Africa", "North-West Europe", "South America", "North Africa and the Middle East", "Southern and Eastern Europe", "Northern America", "North-East Asia", "Caribbean", "Central America"  
-  sex_filter = NULL,          # Variable selection: Female, male
-  lang_home_filter = NULL,        # Variable selection: English, Non-English  composite_index = TRUE,
-  age_filter = c(50:99),
-  previ_diag_overseas = FALSE,
-  composite_index = TRUE,
-  color_range_data = TRUE,  # Use data range for color scale
-  # Specify PHNs to label in each direction
-  label_lefttop = c(),
-  label_righttop = c("Country SA"),
-  label_leftbottom = c("Central and Eastern Sydney"),
-  label_rightbottom = c(),
-  label_top = c("South Western Sydney"),
-  label_bottom = c("Perth North"),
-#  label_length = 0.07,
-  label_right = c("Brisbane North"),
-  sub_title = "Older age (50-99)",
-  title = "2020-2024",
-  break_scale = 50,
-  split_period = TRUE, # Whether to split the period
-  period = "second", # Options: "first", "second"
-  #legend = FALSE,
-  x_max = 200,
-  index_palette = "turbo"  # Options: "viridis", "magma", "inferno", "plasma", "cividis" ,"turbo"
-)$plot
-
-  # Convert to grob
-  g <- ggplotGrob(Older_split_second_legend_composite_result_late_diag_2015_2024)
-library(gtable)
-library(grid)  
-library(patchwork)
-  # Extract only the guide-box (legend area)
-  legend_grob <- gtable_filter(g, "guide-box")
-# Wrap it into a patchwork-compatible object
-legend_element <- wrap_elements(full = legend_grob)
-
-# Combine the two plots (no legend) and the shared legend below
-Older_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      Older_split_first_composite_result_late_diag_2015_2024$plot,
-      Older_split_second_composite_result_late_diag_2015_2024$plot
     ),
     ncol = 2
   ) /
@@ -1361,49 +412,10 @@ phn_lookup <- hiv_data %>%
 total_first <- extract_subgroup_data(split_first_composite_result_late_diag_2015_2024, "Total", "2015_2019")
 total_second <- extract_subgroup_data(split_second_composite_result_late_diag_2015_2024, "Total", "2020_2024")
 
-# 2. MSM
-msm_first <- extract_subgroup_data(msm_split_first_composite_result_late_diag_2015_2024, "MSM", "2015_2019")
-msm_second <- extract_subgroup_data(msm_split_second_composite_result_late_diag_2015_2024, "MSM", "2020_2024")
-
-# 3. Heterosexual
-hetero_first <- extract_subgroup_data(Hetero_split_first_composite_result_late_diag_2015_2024, "Hetero", "2015_2019")
-hetero_second <- extract_subgroup_data(Hetero_split_second_composite_result_late_diag_2015_2024, "Hetero", "2020_2024")
-
-# 4. Female
-female_first <- extract_subgroup_data(Female_split_first_composite_result_late_diag_2015_2024, "Female", "2015_2019")
-female_second <- extract_subgroup_data(Female_split_second_composite_result_late_diag_2015_2024, "Female", "2020_2024")
-
-# 5. Male (Heterosexual)
-male_first <- extract_subgroup_data(Male_split_first_composite_result_late_diag_2015_2024, "Male_Hetero", "2015_2019")
-male_second <- extract_subgroup_data(Male_split_second_composite_result_late_diag_2015_2024, "Male_Hetero", "2020_2024")
-
-# 6. Australia born
-ab_first <- extract_subgroup_data(AB_split_first_composite_result_late_diag_2015_2024, "Australia_Born", "2015_2019")
-ab_second <- extract_subgroup_data(AB_split_second_composite_result_late_diag_2015_2024, "Australia_Born", "2020_2024")
-
-# 7. Overseas born
-ob_first <- extract_subgroup_data(OB_split_first_composite_result_late_diag_2015_2024, "Overseas_Born", "2015_2019")
-ob_second <- extract_subgroup_data(OB_split_second_composite_result_late_diag_2015_2024, "Overseas_Born", "2020_2024")
-
-# 8. Younger age (18-49)
-younger_first <- extract_subgroup_data(Younger_split_first_composite_result_late_diag_2015_2024, "Age_18_49", "2015_2019")
-younger_second <- extract_subgroup_data(Younger_split_second_composite_result_late_diag_2015_2024, "Age_18_49", "2020_2024")
-
-# 9. Older age (50+)
-older_first <- extract_subgroup_data(Older_split_first_composite_result_late_diag_2015_2024, "Age_50_Plus", "2015_2019")
-older_second <- extract_subgroup_data(Older_split_second_composite_result_late_diag_2015_2024, "Age_50_Plus", "2020_2024")
 
 # Create a list of all data frames (excluding NULL ones)
 all_data_frames <- list(
-  total_first, total_second,
-  msm_first, msm_second,
-  hetero_first, hetero_second,
-  female_first, female_second,
-  male_first, male_second,
-  ab_first, ab_second,
-  ob_first, ob_second,
-  younger_first, younger_second,
-  older_first, older_second
+  total_first, total_second
 ) %>%
   # Remove NULL elements
   purrr::discard(is.null)
@@ -1431,63 +443,15 @@ comprehensive_phn_data <- comprehensive_phn_data %>%
 comprehensive_phn_data <- comprehensive_phn_data %>%
   arrange(phn_name)
 
-# Display the structure
-cat("Comprehensive PHN Analysis Dataset Structure:\n")
-cat("Rows:", nrow(comprehensive_phn_data), "\n")
-cat("Columns:", ncol(comprehensive_phn_data), "\n")
-cat("PHNs included:", nrow(comprehensive_phn_data), "\n\n")
-
-# Show column names grouped by category
-column_names <- names(comprehensive_phn_data)
-cat("Column structure:\n")
-cat("- phn_name\n")
-
-# Group columns by subgroup
-subgroups <- c("Total", "MSM", "Hetero", "Female", "Male_Hetero", "Australia_Born", 
-               "Overseas_Born", "Age_18_49", "Age_50_Plus")
-periods <- c("2015_2019", "2020_2024")
-
-for (subgroup in subgroups) {
-  cat(paste0("- ", subgroup, ":\n"))
-  for (period in periods) {
-    matching_cols <- grep(paste0(subgroup, "_", period), column_names, value = TRUE)
-    if (length(matching_cols) > 0) {
-      cat(paste0("  * ", period, ": ", length(matching_cols), " columns\n"))
-    }
-  }
-}
-
-# Preview first few rows and columns
-cat("\nFirst 5 rows preview:\n")
-print(comprehensive_phn_data[1:5, 1:8])
-
 # Save to CSV
-output_filename <- file.path(resultsFolder, paste0("comprehensive_phn_analysis_", Sys.Date(), ".csv"))
-write.csv(comprehensive_phn_data, output_filename, row.names = FALSE)
-cat(paste0("\nData saved to: ", output_filename, "\n"))
+compositeindex_file <- file.path(resultsFolder, "comprehensive_phn_analysis_20260707.csv")
 
-# Create a summary table showing data availability by subgroup and period
-summary_table <- data.frame(
-  Subgroup = character(),
-  Period_2015_2019 = logical(),
-  Period_2020_2024 = logical(),
-  stringsAsFactors = FALSE
-)
-
-for (subgroup in subgroups) {
-  has_2015_2019 <- any(grepl(paste0(subgroup, "_2015_2019"), column_names))
-  has_2020_2024 <- any(grepl(paste0(subgroup, "_2020_2024"), column_names))
-  
-  summary_table <- rbind(summary_table, data.frame(
-    Subgroup = subgroup,
-    Period_2015_2019 = has_2015_2019,
-    Period_2020_2024 = has_2020_2024,
-    stringsAsFactors = FALSE
-  ))
+if (!file.exists(compositeindex_file)) {
+  write.csv(comprehensive_phn_data, compositeindex_file, row.names = FALSE)
+  cat("Saved:", compositeindex_file, "\n")
+} else {
+  cat("Already exists, not overwritten:", compositeindex_file, "\n")
 }
-
-cat("\nData availability summary:\n")
-print(summary_table)
 
 #### t test and wilcox test results for composite index between two periods ####
 get_period_medians <- function(res_2015_2019, res_2020_2024, index_var = "index_range_norm") {
@@ -1498,155 +462,40 @@ get_period_medians <- function(res_2015_2019, res_2020_2024, index_var = "index_
 }
 
 # Combine composite index comparison results for all subgroups
-diff_two_period_comparison_all <- bind_rows(
+diff_two_period_comparison_all <-
   bind_cols(
     split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
     get_period_medians(split_first_composite_result_late_diag_2015_2024,
                        split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Total"),
-
-  bind_cols(
-    msm_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(msm_split_first_composite_result_late_diag_2015_2024,
-                       msm_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "MSM"),
-
-  bind_cols(
-    Hetero_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(Hetero_split_first_composite_result_late_diag_2015_2024,
-                       Hetero_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Heterosexual"),
-
-  bind_cols(
-    Female_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(Female_split_first_composite_result_late_diag_2015_2024,
-                       Female_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Female"),
-
-  bind_cols(
-    Male_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(Male_split_first_composite_result_late_diag_2015_2024,
-                       Male_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Male (Hetero)"),
-
-  bind_cols(
-    AB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(AB_split_first_composite_result_late_diag_2015_2024,
-                       AB_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Australia-born"),
-
-  bind_cols(
-    OB_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(OB_split_first_composite_result_late_diag_2015_2024,
-                       OB_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Overseas-born"),
-
-  bind_cols(
-    Younger_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(Younger_split_first_composite_result_late_diag_2015_2024,
-                       Younger_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Younger (18–49)"),
-
-  bind_cols(
-    Older_split_first_composite_result_late_diag_2015_2024$composite_index_comparison,
-    get_period_medians(Older_split_first_composite_result_late_diag_2015_2024,
-                       Older_split_second_composite_result_late_diag_2015_2024)
-  ) %>% mutate(group = "Older (50+)")
-) %>%
-  select(
-    group,
-    n_phn,
-    median_2015_2019,
-    median_2020_2024,
-    diff_medians,
-    median_change,
-    mean_change,
-    hl_change,
-    hl_ci_lower,
-    hl_ci_upper,
-    relative_change_pct_hl,
-    sd_change,
-    normality_result,
-    normality_p,
-    p_ttest,
-    p_wilcox
-  )
+  ) %>% mutate(group = "Total") %>%
+  select(group, n_phn, median_2015_2019, median_2020_2024, diff_medians,
+         median_change, mean_change, hl_change, hl_ci_lower, hl_ci_upper,
+         relative_change_pct_hl, sd_change, normality_result, normality_p,
+         p_ttest, p_wilcox)
 
 # View the combined dataset
 diff_two_period_comparison_all
 
 # If file not already created make sure it is not overwritten
-if (!file.exists(file.path(resultsFolder, "diff_two_period_comparison_all_202602231.csv"))) {
-write.csv(diff_two_period_comparison_all, file.path(resultsFolder, "diff_two_period_comparison_all_20260223.csv"), row.names=TRUE)
+if (!file.exists(file.path(resultsFolder, "diff_two_period_comparison_all_20260707.csv"))) {
+write.csv(diff_two_period_comparison_all, file.path(resultsFolder, "diff_two_period_comparison_all_20260707.csv"), row.names=TRUE)
 }
 
 ####Save output figures for split period####
 SaveFigure <- function(folder, filename, figure, 
-    format = ".png", width = 38*30*7, 
-    height = 38*15*9*7, units = "px", dpi = 600,...) {
-    ggsave(file.path(folder, paste(filename, format, sep = "")), 
-      plot = figure, width = width, height = height, units = units,dpi=dpi, limitsize = FALSE, ...)
-}
-
-SaveFigure <- function(folder, filename, figure, 
-    format = ".png", width = 24, 
-    height = 12, units = "cm", dpi = 600,...) {
+    format = ".png", width = 20, 
+    height = 10, units = "cm", dpi = 600,...) {
     ggsave(file.path(folder, paste(filename, format, sep = "")), 
       plot = figure, width = width, height = height, units = units,dpi=dpi, ...)
 }
 
-# Combine the all two-periods plots
-Allwithsubgroups_split_composite_result_late_diag_2015_2024 <- (
-  wrap_plots(
-    list(
-      split_composite_result_late_diag_2015_2024,
-      Hetero_split_composite_result_late_diag_2015_2024,
-      msm_split_composite_result_late_diag_2015_2024,
-      Female_split_composite_result_late_diag_2015_2024,
-      Male_split_composite_result_late_diag_2015_2024,
-      OB_split_composite_result_late_diag_2015_2024,
-      AB_split_composite_result_late_diag_2015_2024,
-      Younger_split_composite_result_late_diag_2015_2024,
-      Older_split_composite_result_late_diag_2015_2024
-      
-    ),
-    ncol = 1
-  ) ) 
 
 # If figure not already created make sure it is not overwritten
-if (!file.exists(file.path(figFolder, "split_composite_result_late_diag_2015_2024_20251028.png"))) {
-    SaveFigure(figFolder,"split_composite_result_late_diag_2015_2024_20251028", split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "msm_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"msm_split_composite_result_late_diag_2015_2024_20250806", msm_split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "Hetero_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"Hetero_split_composite_result_late_diag_2015_2024_20250806", Hetero_split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "Female_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"Female_split_composite_result_late_diag_2015_2024_20250806", Female_split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "Male_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"Male_split_composite_result_late_diag_2015_2024_20250806", Male_split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "AB_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"AB_split_composite_result_late_diag_2015_2024_20250806", AB_split_composite_result_late_diag_2015_2024)
-}
-if (!file.exists(file.path(figFolder, "OB_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"OB_split_composite_result_late_diag_2015_2024_20250806", OB_split_composite_result_late_diag_2015_2024)
+if (!file.exists(file.path(figFolder, "split_composite_result_late_diag_2015_2024_20260707.png"))) {
+    SaveFigure(figFolder,"split_composite_result_late_diag_2015_2024_20260707", split_composite_result_late_diag_2015_2024)
 }
 
-if (!file.exists(file.path(figFolder, "Allwithsubgroups_split_composite_result_late_diag_2015_2024_20250602.png"))) {
-    SaveFigure(figFolder,"Allwithsubgroups_split_composite_result_late_diag_2015_2024_20250602", Allwithsubgroups_split_composite_result_late_diag_2015_2024)
-}
 
-if (!file.exists(file.path(figFolder, "Younger_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"Younger_split_composite_result_late_diag_2015_2024_20250806", Younger_split_composite_result_late_diag_2015_2024)
-}
-
-if (!file.exists(file.path(figFolder, "Older_split_composite_result_late_diag_2015_2024_20250806.png"))) {
-    SaveFigure(figFolder,"Older_split_composite_result_late_diag_2015_2024_20250806", Older_split_composite_result_late_diag_2015_2024)
-}
 ```
 
 
@@ -1666,90 +515,29 @@ print(hiv_summary_2015_2024$summary_table_by_phn)
 
 print(hiv_summary_2015_2024$summary_table)
 
+summary_by_phn_file <- file.path(HIVDataFolder, "hiv_late_advanced_cd4less50_by_phn_20260707.csv")
 # If file not already created make sure it is not overwritten
-if (!file.exists(file.path(HIVDataFolder, "hiv_late_advanced_cd4less50_by_phn_20251111.csv"))) {
-write.csv(hiv_summary_2015_2024$summary_table_by_phn, file.path(HIVDataFolder, "hiv_late_advanced_cd4less50_by_phn_20251111.csv"), row.names=TRUE)
+if (!file.exists(summary_by_phn_file)) {
+  out <- tibble::rownames_to_column(
+    hiv_summary_2015_2024$summary_table_by_phn,
+    var = "phn_name"
+  )
+  write.csv(out, summary_by_phn_file, row.names = FALSE)
 }
 
 # View metadata
 print(hiv_summary_2015_2024$metadata)
 
-
 #### late stacked bar with National row ####
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(shadowtext)
-library(tibble)
-library(scales)
-library(ggtext)
-
-phn_to_state <- list(
-  "PHN108" = "NSW", "PHN110" = "NSW", "PHN107" = "NSW", "PHN103" = "NSW", 
-  "PHN109" = "NSW", "PHN105" = "NSW", "PHN104" = "NSW", "PHN106" = "NSW",
-  "PHN101" = "NSW", "PHN102" = "NSW",
-  "PHN202" = "VIC", "PHN204" = "VIC", "PHN203" = "VIC", "PHN201" = "VIC", 
-  "PHN206" = "VIC", "PHN205" = "VIC",
-  "PHN302" = "QLD", "PHN304" = "QLD", "PHN307" = "QLD", "PHN305" = "QLD", 
-  "PHN306" = "QLD", "PHN303" = "QLD", "PHN301" = "QLD",
-  "PHN402" = "SA", "PHN401" = "SA",
-  "PHN503" = "WA", "PHN502" = "WA", "PHN501" = "WA",
-  "PHN601" = "TAS",
-  "PHN801" = "ACT",
-  "PHN701" = "NT"
-)
-
-# Create PHN to name mapping
-phn_to_name <- list(
-  "PHN108" = "Hunter New England and Central Coast", 
-  "PHN110" = "Murrumbidgee",
-  "PHN107" = "Western NSW",
-  "PHN103" = "Western Sydney",
-  "PHN109" = "North Coast",
-  "PHN105" = "South Western Sydney",
-  "PHN104" = "Nepean Blue Mountains",
-  "PHN106" = "South Eastern NSW", 
-  "PHN101" = "Central and Eastern Sydney",
-  "PHN102" = "Northern Sydney",
-  "PHN202" = "Eastern Melbourne",
-  "PHN204" = "Gippsland",
-  "PHN203" = "South Eastern Melbourne",
-  "PHN201" = "North Western Melbourne",
-  "PHN206" = "Western Victoria",
-  "PHN205" = "Murray",
-  "PHN302" = "Brisbane South",
-  "PHN304" = "Darling Downs and West Moreton",
-  "PHN307" = "Northern Queensland",
-  "PHN305" = "Western Queensland",
-  "PHN306" = "Central Queensland, Wide Bay, Sunshine Coast",
-  "PHN303" = "Gold Coast",
-  "PHN301" = "Brisbane North",
-  "PHN402" = "Country SA",
-  "PHN401" = "Adelaide",
-  "PHN503" = "Country WA",
-  "PHN502" = "Perth South",
-  "PHN501" = "Perth North",
-  "PHN601" = "Tasmania",
-  "PHN801" = "Australian Capital Territory",
-  "PHN701" = "Northern Territory"
-)
 
 # 1) make lookup tibbles
-state_lookup <- enframe(
-  unlist(phn_to_state, use.names=FALSE),
-  name  = "phn_code",
-  value = "state"
-)
-
-name_lookup <- enframe(
-  unlist(phn_to_name,  use.names=FALSE),
-  name  = "phn_code",
-  value = "phn_name"
-)
+state_lookup <- lk$state_lookup
+name_lookup  <- lk$name_lookup
+state_order  <- lk$state_order
 
 # 2) read data and join on both
 plot_df <- read.csv(
-    file.path(HIVDataFolder, "hiv_late_advanced_cd4less50_by_phn_20251111.csv")
+    summary_by_phn_file
   ) %>%
   left_join(name_lookup,  by="phn_name") %>%
   left_join(state_lookup, by="phn_code") %>%
@@ -1810,7 +598,6 @@ combined <- bind_rows(
   filter(!phn_code %in% c("29","30","31"))
 
 # 6) build the exact y‐axis ordering with National at the top:
-state_order <- c("NSW","VIC","QLD","SA","WA","TAS","NT","ACT")
 
 # For each state, order its PHN codes by the '200-349' proportion ascending
 phn_orderings <- combined %>%
@@ -1867,8 +654,8 @@ late_stacked_bar_2015_2024 <- ggplot(combined, aes(x = prop, y = phn_plot, fill 
     data = combined %>% filter(prop > 0.05),
     aes(label = percent(prop, accuracy = 1)),
     position = position_fill(vjust = 0.5),
-    size = 3, color = "white",
-    bg.color = "black", bg.r = 0.1
+    size = 4, color = "black", fontface = "bold",
+    bg.color = "black", bg.r = 0.001
   ) +
 
   # total‐count labels next to each PHN (skip the state rows and National)
@@ -1929,7 +716,7 @@ late_stacked_bar_2015_2024 <- ggplot(combined, aes(x = prop, y = phn_plot, fill 
 # Print the plot
 print(late_stacked_bar_2015_2024)
 
-# Optional: Print the National proportions for verification
+# Print the National proportions for verification
 cat("\nNational-level CD4 proportions:\n")
 national_summary %>%
   select(CD4_group, count, prop) %>%
@@ -1944,8 +731,8 @@ SaveFigure <- function(folder, filename, figure,
 }
 
 # If figure not already created make sure it is not overwritten
-if (!file.exists(file.path(figFolder, "late_stacked_bar_2015_2024_202602241.png"))) {
-    SaveFigure(figFolder,"late_stacked_bar_2015_2024_202602241", late_stacked_bar_2015_2024)
+if (!file.exists(file.path(figFolder, "late_stacked_bar_2015_2024_20260707.png"))) {
+    SaveFigure(figFolder,"late_stacked_bar_2015_2024_20260707", late_stacked_bar_2015_2024)
 }
 
 ```
@@ -1953,12 +740,21 @@ if (!file.exists(file.path(figFolder, "late_stacked_bar_2015_2024_202602241.png"
 
 
 ```{r Mapping}
-
 #### Load and prepare data for composite index mapping ####
-compositeindex_phn_dataFile<- file.path(resultsFolder, "comprehensive_phn_analysis_2025-11-11.csv")
+compositeindex_phn_dataFile<- file.path(resultsFolder, "comprehensive_phn_analysis_20260707.csv")
 compositeindex_phn_data <- read.csv(compositeindex_phn_dataFile)
 
 ####Run the following code to create maps of late HIV diagnoses for Greater Sydney and Australia####
+my_colors  <- c(
+  "#52B0B0",  # teal
+  "#93CFC3",  # aqua
+  "#E6D5C1",  # beige
+  "#e99999", 
+  "#d56666", 
+  "#8B2635"  # dark pink
+  )
+my_palette <- colorRampPalette(my_colors)(256)
+
 late_diag_map_SYD <- create_two_period_composite_maps_with_zoom(
   comprehensive_phn_data = compositeindex_phn_data,
   phn_shp = phn_shp,
@@ -1973,7 +769,7 @@ late_diag_map_SYD <- create_two_period_composite_maps_with_zoom(
   first_text = "B. Greater Sydney Area, 2015-2019",  # Text for first map
   second_text = "D. Greater Sydney Area, 2020-2024",  # Text for second map
   zoomed_legend = FALSE,  # No legend in zoomed maps
-  index_palette = my_palette,# # "brewer.reds",#  my_palette,#
+  index_palette = my_palette,#
   legend_title = "Late diagnosis\nIndex",
   figFolder = figFolder,
   save_plots = FALSE,
@@ -1985,32 +781,6 @@ late_diag_map_SYD <- create_two_period_composite_maps_with_zoom(
   zoom_rate = 3,
   zoom_aspect_ratio = 1.5
 )
-
-library(viridisLite)
-# Build a cropped viridis palette
-turbo_palette <- viridis(
-  n = 256,
-  option = "turbo",
-  begin = 0.15,
-  end   = 1
-)
-# Define numeric anchors (min, 0.10, 0.15, max)
-idx_min <- late_diag_map_FULL$scale_info$index_min
-idx_max <- late_diag_map_FULL$scale_info$index_max
-
-my_breaks  <- c(idx_min, 0.10, 0.15, idx_max)
-my_colors  <- c(
-  "#52B0B0",  # teal
-  "#93CFC3",  # aqua
-  "#E6D5C1",  # beige
-  "#e99999", 
-  "#d56666", 
-  "#8B2635"  # dark pink
-  )
-my_palette <- colorRampPalette(my_colors)(256)
- "#f0f9f8""#E6D5C1" "#8B2635"
-
-
 
 late_diag_map_FULL <- create_two_period_composite_maps_with_zoom(
   comprehensive_phn_data = compositeindex_phn_data,
@@ -2037,8 +807,6 @@ late_diag_map_FULL <- create_two_period_composite_maps_with_zoom(
   zoom_aspect_ratio = 1.5
 )
 
-
-
 combined_diff_full_zoomed <- tmap_arrange(
       late_diag_map_FULL$first_map,    
       late_diag_map_SYD$first_map,
@@ -2048,9 +816,9 @@ combined_diff_full_zoomed <- tmap_arrange(
       nrow = 2
     )
 # If file not already created make sure it is not overwritten
-if (!file.exists(file.path(figFolder, "combined_diff_full_202510281.png"))) {
+if (!file.exists(file.path(figFolder, "combined_diff_full_20260707.png"))) {
   tmap_save(combined_diff_full_zoomed, 
-                   filename = file.path(figFolder, "combined_diff_full_20251028.png"),
+                   filename = file.path(figFolder, "combined_diff_full_20260707.png"),
                    width = 16, #16 for two cols
                    height = 10,
                    dpi = 600)
@@ -2059,51 +827,7 @@ if (!file.exists(file.path(figFolder, "combined_diff_full_202510281.png"))) {
 ```
 
 ```{r basic phn information Mapping}
-library(dplyr)
-library(tibble)
-# 0) Build a key to map PHN names to their numeric codes and states (for joining with shapefile) ----
-phn_number_key <- tribble(
-  ~phn_no, ~PHN_NAME, ~state,
-  1,  "Central and Eastern Sydney", "New South Wales",
-  2,  "Northern Sydney",            "New South Wales",
-  3,  "Western Sydney",             "New South Wales",
-  4,  "Nepean Blue Mountains",      "New South Wales",
-  5,  "South Western Sydney",       "New South Wales",
-  6,  "South Eastern NSW",          "New South Wales",
-  7,  "Western NSW",                "New South Wales",
-  8,  "Hunter New England and Central Coast", "New South Wales",
-  9,  "North Coast",                "New South Wales",
-  10, "Murrumbidgee",               "New South Wales",
-
-  11, "North Western Melbourne",    "Victoria",
-  12, "Eastern Melbourne",          "Victoria",
-  13, "South Eastern Melbourne",    "Victoria",
-  14, "Gippsland",                  "Victoria",
-  15, "Murray",                     "Victoria",
-  16, "Western Victoria",           "Victoria",
-
-  17, "Brisbane North",             "Queensland",
-  18, "Brisbane South",             "Queensland",
-  19, "Gold Coast",                 "Queensland",
-  20, "Darling Downs and West Moreton", "Queensland",
-  21, "Western Queensland",         "Queensland",
-  22, "Central Queensland, Wide Bay, Sunshine Coast", "Queensland",
-  23, "Northern Queensland",        "Queensland",
-
-  24, "Adelaide",                   "South Australia",
-  25, "Country SA",                 "South Australia",
-
-  26, "Perth North",                "Western Australia",
-  27, "Perth South",                "Western Australia",
-  28, "Country WA",                 "Western Australia",
-
-  29, "Tasmania",                   "Tasmania",
-  30, "Northern Territory",         "Northern Territory",
-  31, "Australian Capital Territory","Australian Capital Territory"
-)
-
-
-library(sf)
+phn_number_key <- lk$phn_number_key
 
 phn_shp_num <- phn_shp %>%
   left_join(phn_number_key, by = "PHN_NAME")
@@ -2114,11 +838,7 @@ phn_shp_num %>%
   select(PHN_CODE, PHN_NAME) %>%
   distinct()
 
-library(sf)
-library(dplyr)
-library(ggplot2)
-library(colorspace)
-library(ggrepel)
+
 
 # ---- 1) Build a fixed 31-color pastel palette (stable mapping to phn_no) ----
 # Pastel-like colors: moderate chroma + high luminance
@@ -2163,10 +883,6 @@ phn_palette_key <- phn_palette_key %>%
 phn_plot_sf <- phn_shp_num %>%
   left_join(phn_palette_key, by = "phn_no")
 
-library(sf)
-library(dplyr)
-library(tibble)
-library(ggplot2)
 
 # ---- 3) Define 8-direction system (U, D, L, R, UL, UR, DL, DR) ----
 # Directions are applied as (dx, dy) offsets from the anchor point.
@@ -2335,8 +1051,6 @@ p <- ggplot() +
 
 print(p)
 
-library(gridExtra)
-library(grid)
 
 # left and right
 table_left <- phn_number_key %>%
@@ -2392,7 +1106,6 @@ grob_right$widths  <- col_widths
 grob_left$heights  <- grob_left$heights  * 0.8
 grob_right$heights <- grob_right$heights * 0.8
 
-library(gtable)
 
 add_table_lines <- function(tbl_grob) {
   nr <- nrow(tbl_grob)
