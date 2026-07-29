@@ -1,3 +1,18 @@
+# =============================================================================
+# Scatter_plot_composite_index.R
+# Purpose : create_quadrant_analysis() — per-PHN "late diagnosis composite index"
+#           and the split-period scatter plot.
+# Method  : composite index = w1*proportion + w2*normalized_count, where
+#           normalized_count = count / max_total. In split-period mode the
+#           weights (w1,w2) and max_total are computed ONCE across both halves
+#           and shared, so the two periods are on a comparable scale.
+# Input   : hiv_data (one row per notification; needs year_diag, phn_name,
+#           the flag named by `varname`, and any filter columns used).
+# Output  : list(plot, phn_summary, composite_index_info,
+#           composite_index_comparison [paired t-test + Wilcoxon HL], ...).
+# Depends : dplyr, ggplot2, scales, rlang.
+# =============================================================================
+
 #### Function to create PHN quadrant analysis with customizable PHN labels, composite index option, and variable selection ###
 create_quadrant_analysis <- function(
     hiv_data,
@@ -289,7 +304,7 @@ create_quadrant_analysis <- function(
         summarize(late = agg_fn(!!sym(var_col)), .groups = "drop") %>%
         summarize(total = sum(late, na.rm = TRUE)) %>%
         pull(total)
-      
+      # Shared denominator across both periods -> counts are comparable period-to-period.      
       max_total <- max(first_sum, second_sum, na.rm = TRUE)
       
       phn_summary <- phn_summary %>%
@@ -335,7 +350,7 @@ create_quadrant_analysis <- function(
       range_norm_combined <- max(range1$norm_range[2], range2$norm_range[2]) -
         min(range1$norm_range[1], range2$norm_range[1])
       
-      # Calculate shared weights
+      # Range-based weighting: each component is weighted by the OTHER component's range, so the two components contribute comparably regardless of their scales.
       w1 <- range_norm_combined / (range_prop_combined + range_norm_combined)
       w2 <- range_prop_combined / (range_prop_combined + range_norm_combined)
       

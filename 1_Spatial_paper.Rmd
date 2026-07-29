@@ -117,6 +117,8 @@ hiv_data_all <- hiv_data_all %>%
     )
   )
 
+# Restrict to adults (>=18). Rows with missing age are kept so that the total
+# population is not silently reduced; age-specific subgroups drop missing age.
 hiv_data <- hiv_data_all %>%
   filter(
     is.na(age_hiv_notif) | age_hiv_notif >= 18
@@ -163,7 +165,9 @@ participants_2015_2024 <- hiv_data %>%
     cd4_50_hiv_diag_flag_count = sum(cd4_50_hiv_diag_flag, na.rm = TRUE),
     cd4_50_hiv_diag_flag_proportion = mean(cd4_50_hiv_diag_flag, na.rm = TRUE))
 
-
+# Three periods: the full decade (context) plus two non-overlapping halves.
+# All proportion tests compare the two HALVES (2015-2019 vs 2020-2024); the
+# full-decade row is descriptive only and never used as a comparison arm.
 # Define periods
 periods_list <- list(
   list(start = 2015, end = 2024),
@@ -1170,8 +1174,8 @@ SaveFigure <- function(folder, filename, figure,
 }
 
 # If figure not already created make sure it is not overwritten
-if (!file.exists(file.path(figFolder, "fig_combined_phn_table_202602283.png"))) {
-    SaveFigure(figFolder,"fig_combined_phn_table_202602283", fig_combined_phn_table)
+if (!file.exists(file.path(figFolder, "fig_combined_phn_table_20260707.png"))) {
+    SaveFigure(figFolder,"fig_combined_phn_table_20260707", fig_combined_phn_table)
 }
 
 

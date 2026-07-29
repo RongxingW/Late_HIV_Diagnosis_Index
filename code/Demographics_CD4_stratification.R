@@ -1,3 +1,13 @@
+# =============================================================================
+# Demographics_CD4_stratification.R
+# Purpose : create_cd4_stratified_table() — late diagnoses split into CD4 bands
+#           (<50 / 50-199 / 200-349) across demographic subgroups. Denominator is
+#           late diagnoses.
+# Input   : data (hiv_data); start_year, end_year; include_state.
+# Output  : long data.frame (Table S1).
+# Depends : dplyr, tidyr.
+# =============================================================================
+
 #Description: This function creates a stratified table of late HIV diagnoses by CD4 count strata across various demographics.
 
 create_cd4_stratified_table <- function(

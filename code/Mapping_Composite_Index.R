@@ -1,3 +1,15 @@
+# =============================================================================
+# Mapping_Composite_Index.R
+# Purpose : create_two_period_composite_maps_with_zoom() — choropleth maps of the
+#           PHN composite index for two periods, with optional zoom inset and a
+#           difference-map mode.
+# Input   : comprehensive_phn_data (wide, from the main script's spreadsheet step;
+#           needs columns "<subgroup>_<period>_index"); phn_shp (sf, PHN polygons
+#           with PHN_NAME / PHN_CODE).
+# Output  : list(first_map, second_map, combined_plot, scale_info[index_min/max]).
+# Depends : tidyverse, sf, tmap.
+# =============================================================================
+
 # Function to create two-period composite maps with zoom and difference map options
 create_two_period_composite_maps_with_zoom <- function(
     comprehensive_phn_data,

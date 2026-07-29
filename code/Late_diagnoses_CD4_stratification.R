@@ -1,4 +1,14 @@
-#
+# =============================================================================
+# Late_diagnoses_CD4_stratification.R
+# Purpose : generate_hiv_summary_stats() — late / advanced / CD4<50 counts and
+#           ratios, overall and per-PHN, for all populations and subgroups.
+# Input   : hiv_data (needs late_hiv_diag_flag, advanced_hiv_diag_flag,
+#           cd4_50_hiv_diag_flag, phn_name, year_diag, previ_diag_overseas).
+# Output  : list(summary_table, summary_table_by_phn [PHN names as row names],
+#           metadata). The by-PHN table feeds the CD4 stacked-bar figure.
+# Depends : dplyr.
+# =============================================================================
+
 #### Function to generate HIV diagnosis summary statistics for all populations ####
 generate_hiv_summary_stats <- function(
     hiv_data,

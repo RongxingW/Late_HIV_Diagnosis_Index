@@ -1,3 +1,13 @@
+# =============================================================================
+# Demographics_total_and_late_diagnoses.R
+# Purpose : Table 1 helpers — demographics of notifications and late diagnoses
+#           across periods, plus proportion tests between two chosen periods.
+# Key fns : create_demographics_table(), calculate_pvalues_prop() [chi-sq, or
+#           Fisher when any expected cell <5], save_formatted_table_as_csv().
+# Input   : hiv_data; periods_list (list of list(start, end)).
+# Output  : wide demographics table; formatted CSV with p-values + significance.
+# Depends : dplyr, tidyr, purrr, stringr, tidyselect.
+# =============================================================================
 #Demographics functions for HIV notifications and late diagnoses (Table 1)
 
 # Function to calculate demographics for HIV notifications and late diagnoses
