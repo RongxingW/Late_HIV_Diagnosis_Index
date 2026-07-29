@@ -7,7 +7,7 @@ late diagnoses and the (normalised) number of late diagnoses in each PHN into a
 single measure, and compares two periods (2015–2019 vs 2020–2024) across space
 and across population subgroups.
 
-
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21672392.svg)](https://doi.org/10.5281/zenodo.21672392)
 
 ## Aims
 
