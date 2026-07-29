@@ -59,6 +59,10 @@ source(file.path(Rcode, "Late_diagnoses_CD4_stratification.R"))
 source(file.path(Rcode, "Mapping_Composite_Index.R"))
 source(file.path(Rcode, "PHN_lookups.R"))
 lk <- get_phn_lookups()
+# NOTE: absolute path to the restricted-access source data on the analyst's
+# machine. Not reproducible off this machine by design — the line-list is not
+# public. Users: point HIVDataFolder to your own local copy obtained
+# under the relevant data agreement. Nothing downstream writes raw data.
 # HIV data folder - for sourcing latest notification cleaning files
 HIVDataFolder <- file.path("C:", "onedrive", "OneDrive - UNSW", "HIV Trends Across Space and Time", 
   "General")
